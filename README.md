@@ -2,6 +2,8 @@
 
 Turn a frustrated draft into a calm paragraph you can post in the Bocal channel. Built for 1337 Coding School students.
 
+You can try it live at **https://zakaryae.me/talktobocal/**.
+
 Bocal Safe keeps your facts and your request, addresses the Bocal as a team, and removes wording that targets a person. It runs entirely in your browser: no API, no backend, no external requests.
 
 ## Features
@@ -18,7 +20,7 @@ Bocal Safe keeps your facts and your request, addresses the Bocal as a team, and
 
 ## Usage
 
-1. Open `index.html` in a browser. There is nothing to install or build.
+1. Open [zakaryae.me/talktobocal](https://zakaryae.me/talktobocal/) (or `index.html` locally in a browser). There is nothing to install or build.
 2. Write your draft on the left.
 3. Add people's names under **Names to hide**, separated by commas.
 4. Open **Edits & risk** and review the changes.
