@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bocal Safe</title>
+<meta name="claude:search" content="Bocal Safe turns a frustrated student draft into a calm paragraph for a school staff channel. It redacts handles and personal targeting in the browser and lists every change. A two-column, note-style writing tool.">
+<style>
+:root{--bg:#F5F5F7;--card:#fff;--ink:#1d1d1f;--mute:#6e6e73;--line:#d9d9de;--acc:#1f6b4f;--warn:#9a6200;--bad:#b3261e;color-scheme:light;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#141416;--card:#1f1f22;--ink:#f5f5f7;--mute:#a1a1a8;--line:#38383d;--acc:#5fc29a;--warn:#e5ad4a;--bad:#ff8a80;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#141416;--card:#1f1f22;--ink:#f5f5f7;--mute:#a1a1a8;--line:#38383d;--acc:#5fc29a;--warn:#e5ad4a;--bad:#ff8a80;color-scheme:dark}
+*{box-sizing:inherit}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
+main{max-width:1040px;margin:auto;padding:40px 20px}h1{margin:0;font-size:30px;letter-spacing:-.02em}header p{margin:4px 0 24px;color:var(--mute)}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:16px}
+.seg{display:flex;background:var(--line);border-radius:10px;padding:2px}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:7px 14px}
+.seg button{border:0;background:none;border-radius:8px;padding:5px 12px;font-size:14px}.seg button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 3px #0003}
+.go{background:var(--acc);border-color:var(--acc);color:var(--card);font-weight:600}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:720px){.cols{grid-template-columns:1fr}}
+.card,details{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 2px 10px #0000000d;padding:18px}
+.card{display:flex;flex-direction:column;gap:10px;min-height:340px}h2{font-size:15px;margin:0}
+textarea,#out{flex:1;width:100%;border:0;background:none;color:inherit;font:inherit;resize:vertical;min-height:220px;white-space:pre-wrap;overflow-wrap:anywhere}
+.foot{display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--mute);font-size:13px}
+input{width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-top:12px}
+details{margin-top:16px}summary{cursor:pointer;font-weight:600}#risk{float:right;font-size:14px}
+li{margin:4px 0;overflow-wrap:anywhere}del{color:var(--mute)}
+</style></head><body><main>
+<header><h1>Bocal Safe</h1><p>Say what happened. Keep the facts, drop what could get you in trouble. Nothing leaves your browser.</p></header>
+<div class="bar">
+<div class="seg" id="tone" role="group" aria-label="Tone"><button data-t="con">Constructive</button><button data-t="dir">Direct &amp; Neutral</button><button data-t="for">Formal</button></div>
+<div class="seg" id="lang" role="group" aria-label="Language"><button data-l="auto">Auto</button><button data-l="en">English</button><button data-l="fr">Français</button></div>
+<button class="go" id="go">Adapt (⌘/Ctrl ↵)</button><button id="reset">Reset</button>
+</div>
+<div class="cols">
+<section class="card"><h2><label for="in">Your draft</label></h2>
+<textarea id="in" placeholder="@someone ignored my ticket since Monday, cluster e2 wifi makhdamch bzaf…"></textarea>
+<div class="foot"><span id="cin"></span></div></section>
+<section class="card"><h2>Bocal-ready paragraph</h2><div id="out" aria-live="polite"></div>
+<div class="foot"><span id="cout"></span><button id="copy">Copy</button></div></section>
+</div>
+<input id="names" aria-label="Names to hide" placeholder="Names to hide, comma separated (the rules can’t recognise every name)">
+<details id="drawer"><summary>Edits &amp; risk <span id="risk"></span></summary><ul id="log"></ul><p class="foot">This is a rule-based filter, not a judge. Read the result before you post; it can’t guarantee you won’t be sanctioned.</p></details>
+</main>
+<script>
+"use strict";
+const rx=p=>new RegExp(`(?<![\\p{L}\\p{N}_@])(?:${p})(?![\\p{L}\\p{N}_])`,'giu');
+const esc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+const isFr=s=>(s.match(rx("je|nous|le|la|les|est|pas|une|depuis|bonjour|j'ai|c'est|vous"))||[]).length>=2;
+
+// Slang + common Darija/Franco-Arabic. Only unambiguous words; [pattern, en, fr]
+const WORDS=[["ma ?kh?d+a?mch|makhdamch","is not working","ne marche pas"],["3afak|afak","please","s’il vous plaît"],["bzz?af|bezzaf","a lot","beaucoup"],["daba","now","maintenant"],["lbare?7|lbar7","yesterday","hier"],["lyoum|lyouma","today","aujourd’hui"],["ghedda|ghda","tomorrow","demain"],["mochkil|mouchkil","problem","problème"],["7it","because","parce que"],["walo","nothing","rien"],["safi|wa+ si?r","",""],["pls|plz","please","svp"],["bc|cuz","because","parce que"],["u","you","tu"],["ur","your","ton"],["gonna","going to","gonna"],["wanna","want to","wanna"]];
+const INSULT="fucking|fuckin|fuck|damn|goddamn|bullshit|shitty|shit|wtf|stupid|dumb|idiots?|morons?|useless|incompetent|lazy|pathetic|clowns?|garbage|trash|joke|ridiculous|assholes?|jerks?|merde|putain|nuls?|nulles?|cons?(?= )|connards?|débiles?|incompétents?|foutage de gueule|7mar|hmar|7mir|kelb|klab|tfou|zbel|zamel|l?9lawi";
+const THREAT=rx("or else|(?:you|the Bocal)(?:'ll| will) regret|i(?:'ll| will|m going to|'m going to) (?:expose|report|destroy|make you|post (?:this|it) everywhere)|watch your back|sinon (?:vous allez|tu vas)");
+const DROP=[["motive assumption","(?:(?:are|is) )?on a power[- ]trip|(?:do|does)(?:n't| not) (?:even )?(?:care|give a \\w+)(?: about (?:us|me|students))?|(?:is |are )?(?:doing (?:this|it) )?on purpose|(?:s'en|vous vous en) fou(?:t|tez)(?: de nous)?|fait exprès"],["sarcasm","thanks? (?:you )?for nothing|great job|good job|well done|bravo|as usual|comme d'habitude|lo+l|lmao|seriously|are you kidding me|no offen[cs]e"]];
+const STOP=/^(I|We|You|He|She|They|It|This|That|The|A|My|Our|Nobody|Someone|Bocal|Intra|Moulinette|Vogsphere|Wifi|Cluster|Piscine|Exam|Docker|Slack|Discord|Norminette|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Please|And|But)$/;
+
+function adapt(draft,{tone='con',lang='auto',names=''}={}){
+  const log=[];let hard=false,soft=false;
+  if(!draft.trim())return{text:'',log,risk:'Clear'};
+  const fr=lang==='fr'||(lang==='auto'&&isFr(draft));
+  const B=fr?'le Bocal':'the Bocal';
+  const note=(why,from,to='')=>log.push({why,from:from.trim(),to});
+  const sub=(s,re,to,why)=>s.replace(re,(m,...a)=>{const r=typeof to==='function'?to(m,...a):to;if(r!==m&&why)note(why,m,r);return r});
+  let t=draft.replace(/[’‘]/g,"'");
+  for(const[p,en,f]of WORDS)t=sub(t,rx(p),fr?f:en,'clarified');
+  // Targets: handles, listed names, titled names, "Name ignored…"
+  t=sub(t,/^\s*(?:(?:hey|yo|salut)\s+)?(?:@[\w.-]*\w[\s,:]+)+(?=(?:can|could|please|why|i|we|my|the)\b)/i,'', 'removed a mention');
+  t=sub(t,/(?<![\w.])@[\w.-]*\w/g,()=>(soft=true,B),'mention → collective');
+  const list=names.split(',').map(n=>n.trim()).filter(Boolean).map(esc);
+  if(list.length)t=sub(t,rx(list.join('|')),()=>(hard=true,B),'name → collective');
+  t=sub(t,/(?<![\p{L}])(?:Mr|Mrs|Ms|Mme|Monsieur|Madame|M\.|Si)\.? +\p{Lu}[\p{L}-]+/gu,()=>(hard=true,B),'name → collective');
+  t=sub(t,/(?<![\p{L}])\p{Lu}\p{Ll}+(?= +(?:ignored|refused|said|told|shouted|yelled|kicked|banned|never|doesn't|is (?:rude|useless|on a power)|m'a|a refusé)(?![\p{L}]))/gu,m=>STOP.test(m)?m:(hard=true,B),'name → collective');
+  if(rx("he|she|him|his").test(t)){hard=true;
+    t=sub(t,rx("he|she|him"),B,'personal pronoun → collective');t=sub(t,rx("his"),B+"'s",'personal pronoun → collective');}
+  // Direct address → the collective, with verb agreement
+  const Y="you(?: guys| all| people)?";
+  [[Y+" are|you're","the Bocal is"],[Y+" were","the Bocal was"],[Y+" have|you've","the Bocal has"],[Y+" don't","the Bocal doesn't"],[Y+" do","the Bocal does"],["your","the Bocal's"],[Y,"the Bocal"],["vous avez|tu as","le Bocal a"],["vous êtes|tu es","le Bocal est"],["pouvez[- ]vous|peux[- ]tu","le Bocal peut-il"]].forEach(([p,r])=>t=sub(t,rx(p),r,'addressed to the team'));
+  t=sub(t,rx("(?:the Bocal|le Bocal)(?:(?: and| et|,)? +(?:the Bocal|le Bocal))+"),B,'merged repeats');
+  t=sub(t,rx("the bocal (?:staff |team )?ignored (me|us|my [\\w-]+|our [\\w-]+)"),(m,o)=>/^(me|us)$/i.test(o)?`${o==='me'?'I have':'we have'} not received a response from the Bocal`:`the Bocal has not responded to ${o}`,'reframed as impact');
+  // Calm the punctuation and shouting (IDs with digits are never touched)
+  t=sub(t,/([!?])[!?]+/g,(m)=>m.includes('?')?'?':'.','calmed punctuation');
+  t=t.replace(/!/g,'.');
+  t=sub(t,/(?<![\p{L}\p{N}])\p{Lu}{2,}(?:[ ']+\p{Lu}{2,})+(?![\p{L}\p{N}])/gu,m=>m.toLowerCase(),'removed all caps');
+  // Sentence → clause, so only the hostile part is removed
+  const out=[];
+  for(const sentence of t.split(/(?<=[.?…])\s+|\n+/)){
+    const parts=sentence.split(/(\s*[,;]\s+|\s+(?:but|because|and|so|mais|parce que|car)\s+)/i);
+    let kept='';
+    for(let i=0;i<parts.length;i+=2){
+      let c=parts[i];const before=c,end=(c.match(/[.?…]+$/)||[''])[0];
+      if(c.search(THREAT)>=0){note('removed a threat',c);hard=true;c=''}
+      for(const[why,p]of DROP)c=sub(c,rx(p),()=>{if(why!=='sarcasm')hard=true;return''},'removed '+why);
+      if(rx(INSULT).test(c)){
+        hard=hard||rx("the Bocal|le Bocal|they|staff").test(c);
+        c=sub(c,rx("(?<=(?:this|the(?! Bocal) [\\w-]+|it) )(?:is|are) (?:so |really |totally |a )?(?:"+INSULT+")"),'is a serious problem','reframed insult');
+        c=sub(c,rx("(?:such |a bunch of |a |an )?(?:"+INSULT+")"),'','removed insult');
+      }
+      if(c!==before){
+        const rest=c.replace(rx("i|the|bocal|le|is|are|was|were|be|being|so|such|a|an|you|they|it|this|that|totally|really|completely|just|as|not|staff|team|vous|êtes|est|sont|c'est|des|un|une|hey|yo|oh"),'').replace(/[^\p{L}\p{N}]/gu,'');
+        c=rest?c.trim()+(end&&!c.trim().endsWith(end)?end:''):'';
+      }
+      if(c)kept+=(kept?parts[i-1]||' ':'')+c;
+    }
+    kept=kept.replace(/\s+([,.?])/g,'$1').replace(/\s{2,}/g,' ').replace(/^[\s,;.]+|[\s,;]+$/g,'');
+    if(!/[\p{L}\p{N}]/u.test(kept))continue;
+    kept=kept[0].toUpperCase()+kept.slice(1);
+    out.push(/[.?…:]$/.test(kept)?kept:kept+'.');
+  }
+  let text=out.join(' ').replace(/(?<![\p{L}])i(?=[ '])/gu,'I');
+  if(tone==='for'&&!fr)[["can't","cannot"],["won't","will not"],["n't"," not"],["I'm","I am"],["it's","it is"],["I've","I have"]].forEach(([a,b])=>text=text.replace(new RegExp(a,'gi'),b));
+  if(text&&tone!=='dir'){
+    const[hi,bye]=fr?(tone==='for'?['Bonjour à l’équipe du Bocal,','Cordialement.']:['Bonjour le Bocal,','Merci pour votre aide.'])
+      :(tone==='for'?['Dear Bocal team,','Kind regards.']:['Hello Bocal team,','Thank you for your help.']);
+    text=`${hi} ${text} ${bye}`;
+  }
+  // Leftover mid-sentence capitalised words may be names we could not identify
+  const maybe=[...new Set([...out.join(' ').matchAll(/(?<=[\p{Ll},] )\p{Lu}\p{Ll}{2,}/gu)].map(m=>m[0]).filter(w=>!STOP.test(w)))];
+  if(maybe.length){soft=true;note('check: is this a person? add it to “Names to hide”',maybe.join(', '))}
+  return{text,log,risk:hard?'Personal Target Detected':soft?'Review Mentions':'Clear'};
+}
+
+// Dev check: open with #test and read the console
+function runTests(){
+  const run=(d,o)=>adapt(d,{tone:'dir',...o});
+  const cases=[
+    ['empty',run('   ').text===''],
+    ['mentions',!run('@ali @sara_b my exam in cluster e1 failed').text.includes('@')],
+    ['IDs kept',['e2r4p7','10:45','0x80070005'].every(x=>run('PC e2r4p7 crashed at 10:45 with error 0x80070005!!!').text.includes(x))],
+    ['fact survives insult',/wifi.*3 days/i.test(run('the wifi is garbage and it has been down for 3 days').text)],
+    ['pure insult dropped',!/useless/i.test(run('You are useless. My badge is blocked.').text)],
+    ['threat dropped',!/expose/i.test(run("Fix my badge, or I will expose you").text)],
+    ['listed name',!run('karim closed my ticket',{names:'Karim'}).text.match(/karim/i)]
+  ];
+  cases.forEach(([n,ok])=>console[ok?'log':'error']((ok?'PASS ':'FAIL ')+n));
+}
+
+const $=id=>document.getElementById(id),KEY='bocal-safe';
+let S={draft:'',names:'',tone:'con',lang:'auto'};
+try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const count=s=>`${s.trim()?s.trim().split(/\s+/).length:0} words, ${s.length} characters`;
+let result='';
+function render(){
+  const r=adapt(S.draft,S);result=r.text;
+  $('out').textContent=r.text||(S.draft.trim()?'Nothing factual is left. Add what happened, where, when, and what you need.':'Your calm version will appear here.');
+  $('cin').textContent=count(S.draft);$('cout').textContent=count(r.text);
+  $('risk').textContent=r.risk;$('risk').style.color=r.risk==='Clear'?'var(--acc)':r.risk==='Review Mentions'?'var(--warn)':'var(--bad)';
+  $('log').replaceChildren(...(r.log.length?r.log:[{why:'No changes to your wording',from:''}]).map(x=>{
+    const li=document.createElement('li');li.append(x.why+(x.from?': ':''));
+    if(x.from){const d=document.createElement(x.why.startsWith('check')?'span':'del');d.textContent=x.from;li.append(d)}
+    if(x.to)li.append(' → '+x.to);return li}));
+  for(const[g,k]of[['tone','t'],['lang','l']])for(const b of $(g).children)b.setAttribute('aria-pressed',b.dataset[k]===S[g]);
+  $('copy').textContent='Copy';$('copy').disabled=!result;
+}
+$('in').value=S.draft;$('names').value=S.names;
+$('in').oninput=e=>{S.draft=e.target.value;save();render()};
+$('names').oninput=e=>{S.names=e.target.value;save();render()};
+for(const g of['tone','lang'])$(g).onclick=e=>{const b=e.target.closest('button');if(b){S[g]=b.dataset.t||b.dataset.l;save();render()}};
+$('go').onclick=()=>{render();$('drawer').open=true};
+document.onkeydown=e=>{if((e.metaKey||e.ctrlKey)&&e.key==='Enter'){e.preventDefault();$('go').click()}};
+$('reset').onclick=()=>{S.draft=S.names='';$('in').value=$('names').value='';save();render()};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(result);$('copy').textContent='Copied'}catch(e){getSelection().selectAllChildren($('out'));$('copy').textContent='Selected, press Ctrl+C'}};
+render();if(location.hash==='#test')runTests();
+</script></body></html>
